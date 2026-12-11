@@ -1,0 +1,1333 @@
+openapi: 3.1.0
+info:
+  title: Foodistador API
+  version: 0.1.0
+  summary: Household food catalogue, recipes, meal rotations, eating history and shopping.
+  description: |
+    Canonical HTTP contract for Foodistador. The REST API is the source of truth
+    for the web application and generated integrations, including the curated MCP
+    adapter. Domain rules belong in application services, not in MCP.
+
+    Planned meals and actual eating events are deliberately separate. A meal
+    appearing in a plan never implies that it was eaten.
+servers:
+  - url: /api/v1
+    description: Relative API base path
+tags:
+  - name: Foods
+    description: Search and maintain the food catalogue and household food choices.
+  - name: Recipes
+    description: Structured recipes and their ingredients and instructions.
+  - name: Food sets
+    description: Reusable combinations such as breakfasts and evening snacks.
+  - name: Rotations
+    description: Reusable recurring schedules, independent of calendar execution.
+  - name: Meal plan
+    description: Dated planned meal occurrences.
+  - name: Eating history
+    description: Actual meals and foods consumed.
+  - name: Shopping
+    description: Shopping lists generated from plans and recurring household needs.
+  - name: Pantry
+    description: Food currently available in the household.
+  - name: Analytics
+    description: Frequency, recency and variety analysis based on actual eating history.
+  - name: Suggestions
+    description: Meal and food recommendations.
+  - name: Rendering
+    description: Recipe document rendering and export.
+paths:
+  /foods:
+    get:
+      operationId: searchFoods
+      tags: [Foods]
+      summary: Search foods
+      description: Search the shared catalogue and, where applicable, the household's personal foods.
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: personalOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Matching foods
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoodPage'
+    post:
+      operationId: createFood
+      tags: [Foods]
+      summary: Create a food
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FoodInput' }
+      responses:
+        '201':
+          description: Food created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Food' }
+  /foods/{foodId}:
+    parameters:
+      - $ref: '#/components/parameters/FoodId'
+    get:
+      operationId: getFood
+      tags: [Foods]
+      summary: Get a food
+      responses:
+        '200':
+          description: Food
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Food' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateFood
+      tags: [Foods]
+      summary: Update a food or its household-specific settings
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/FoodPatch' }
+      responses:
+        '200':
+          description: Updated food
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Food' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /recipes:
+    get:
+      operationId: searchRecipes
+      tags: [Recipes]
+      summary: Search recipes
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: ingredientFoodId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Matching recipes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecipePage' }
+    post:
+      operationId: createRecipe
+      tags: [Recipes]
+      summary: Create a recipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecipeInput' }
+      responses:
+        '201':
+          description: Recipe created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recipe' }
+  /recipes/{recipeId}:
+    parameters:
+      - $ref: '#/components/parameters/RecipeId'
+    get:
+      operationId: getRecipe
+      tags: [Recipes]
+      summary: Get a complete recipe
+      responses:
+        '200':
+          description: Recipe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recipe' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateRecipe
+      tags: [Recipes]
+      summary: Update a recipe
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/RecipePatch' }
+      responses:
+        '200':
+          description: Updated recipe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recipe' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /recipes/{recipeId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: archiveRecipe
+      tags: [Recipes]
+      summary: Archive a recipe without deleting its history
+      responses:
+        '204': { description: Recipe archived }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /food-sets:
+    get:
+      operationId: searchFoodSets
+      tags: [Food sets]
+      summary: Search reusable food combinations
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - name: mealType
+          in: query
+          schema: { $ref: '#/components/schemas/MealType' }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Matching food sets
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FoodSetPage' }
+    post:
+      operationId: createFoodSet
+      tags: [Food sets]
+      summary: Create a food set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FoodSetInput' }
+      responses:
+        '201':
+          description: Food set created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FoodSet' }
+  /food-sets/{foodSetId}:
+    parameters:
+      - name: foodSetId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getFoodSet
+      tags: [Food sets]
+      summary: Get a food set
+      responses:
+        '200':
+          description: Food set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FoodSet' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateFoodSet
+      tags: [Food sets]
+      summary: Update a food set
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/FoodSetPatch' }
+      responses:
+        '200':
+          description: Updated food set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FoodSet' }
+  /rotations:
+    get:
+      operationId: listRotations
+      tags: [Rotations]
+      summary: List household rotations
+      responses:
+        '200':
+          description: Rotations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Rotation' }
+    post:
+      operationId: createRotation
+      tags: [Rotations]
+      summary: Create a recurring rotation
+      description: A rotation is a reusable template, not a record of what was actually eaten.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RotationInput' }
+      responses:
+        '201':
+          description: Rotation created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rotation' }
+  /rotations/{rotationId}:
+    parameters:
+      - $ref: '#/components/parameters/RotationId'
+    get:
+      operationId: getRotation
+      tags: [Rotations]
+      summary: Get a rotation and its slots
+      responses:
+        '200':
+          description: Rotation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rotation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateRotation
+      tags: [Rotations]
+      summary: Update a rotation
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/RotationPatch' }
+      responses:
+        '200':
+          description: Updated rotation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rotation' }
+  /rotations/{rotationId}/generate:
+    parameters:
+      - $ref: '#/components/parameters/RotationId'
+    post:
+      operationId: generateRotation
+      tags: [Rotations]
+      summary: Generate or regenerate rotation slots
+      description: Generates a proposed rotation; it does not create eating-history records.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lengthWeeks:
+                  type: integer
+                  minimum: 1
+                  maximum: 4
+                startDate:
+                  type: string
+                  format: date
+                constraints:
+                  $ref: '#/components/schemas/RotationConstraints'
+      responses:
+        '200':
+          description: Generated rotation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rotation' }
+  /meal-plan:
+    get:
+      operationId: getMealPlan
+      tags: [Meal plan]
+      summary: Get planned meals for a date range
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: mealType
+          in: query
+          schema: { $ref: '#/components/schemas/MealType' }
+      responses:
+        '200':
+          description: Planned meal occurrences
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/MealOccurrence' }
+    post:
+      operationId: assignMeal
+      tags: [Meal plan]
+      summary: Assign a recipe or food set to a date and meal slot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MealOccurrenceInput' }
+      responses:
+        '201':
+          description: Planned meal created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MealOccurrence' }
+  /meal-plan/{mealOccurrenceId}:
+    parameters:
+      - $ref: '#/components/parameters/MealOccurrenceId'
+    patch:
+      operationId: updatePlannedMeal
+      tags: [Meal plan]
+      summary: Move or edit a planned meal
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/MealOccurrencePatch' }
+      responses:
+        '200':
+          description: Updated planned meal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MealOccurrence' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: removePlannedMeal
+      tags: [Meal plan]
+      summary: Remove a planned meal without changing eating history
+      responses:
+        '204': { description: Planned meal removed }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /meal-plan/{mealOccurrenceId}/skip:
+    parameters:
+      - $ref: '#/components/parameters/MealOccurrenceId'
+    post:
+      operationId: skipPlannedMeal
+      tags: [Meal plan]
+      summary: Mark a planned meal as skipped
+      description: Skipping a plan does not create an eating event.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Planned meal marked skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MealOccurrence' }
+  /eating-events:
+    get:
+      operationId: searchEatingEvents
+      tags: [Eating history]
+      summary: Search actual eating events
+      description: Returns recorded consumption, never inferred consumption from the meal plan.
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: foodId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: recipeId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: category
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Eating events
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EatingEventPage' }
+    post:
+      operationId: recordEatingEvent
+      tags: [Eating history]
+      summary: Record what was actually eaten
+      description: |
+        Records actual consumption, whether planned or unplanned. This operation
+        must not infer that a meal was eaten merely because it was planned.
+        Clients should supply an idempotency key when retrying a request.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EatingEventInput' }
+      responses:
+        '201':
+          description: Eating event recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EatingEvent' }
+        '200':
+          description: Existing event returned for an idempotent retry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EatingEvent' }
+  /eating-events/{eatingEventId}:
+    parameters:
+      - $ref: '#/components/parameters/EatingEventId'
+    get:
+      operationId: getEatingEvent
+      tags: [Eating history]
+      summary: Get an eating event
+      responses:
+        '200':
+          description: Eating event
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EatingEvent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: correctEatingEvent
+      tags: [Eating history]
+      summary: Correct an eating event
+      description: Corrects the historical record; it does not modify the meal plan.
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/EatingEventPatch' }
+      responses:
+        '200':
+          description: Corrected eating event
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EatingEvent' }
+  /eating-events/{eatingEventId}/void:
+    parameters:
+      - $ref: '#/components/parameters/EatingEventId'
+    post:
+      operationId: voidEatingEvent
+      tags: [Eating history]
+      summary: Void an incorrectly recorded eating event
+      description: Preserves an auditable correction instead of hard-deleting history.
+      responses:
+        '204': { description: Eating event voided }
+  /shopping-lists:
+    get:
+      operationId: listShoppingLists
+      tags: [Shopping]
+      summary: List shopping lists
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, completed, archived] }
+      responses:
+        '200':
+          description: Shopping lists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ShoppingList' }
+    post:
+      operationId: generateShoppingList
+      tags: [Shopping]
+      summary: Generate a consolidated shopping list
+      description: Combines planned recipes, food sets and recurring household needs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShoppingListGenerationInput' }
+      responses:
+        '201':
+          description: Shopping list generated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShoppingList' }
+  /shopping-lists/{shoppingListId}:
+    parameters:
+      - name: shoppingListId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getShoppingList
+      tags: [Shopping]
+      summary: Get a shopping list
+      responses:
+        '200':
+          description: Shopping list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShoppingList' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /shopping-lists/{shoppingListId}/items:
+    parameters:
+      - name: shoppingListId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: addShoppingItem
+      tags: [Shopping]
+      summary: Add a manual shopping item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShoppingItemInput' }
+      responses:
+        '201':
+          description: Shopping item added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShoppingItem' }
+  /shopping-lists/{shoppingListId}/items/{itemId}:
+    parameters:
+      - name: shoppingListId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: itemId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateShoppingItem
+      tags: [Shopping]
+      summary: Update quantity or purchase status of a shopping item
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/ShoppingItemPatch' }
+      responses:
+        '200':
+          description: Updated shopping item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShoppingItem' }
+    delete:
+      operationId: removeShoppingItem
+      tags: [Shopping]
+      summary: Remove a shopping item
+      responses:
+        '204': { description: Shopping item removed }
+  /pantry:
+    get:
+      operationId: getPantry
+      tags: [Pantry]
+      summary: Get current pantry inventory
+      parameters:
+        - name: foodId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pantry inventory
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PantryItem' }
+    post:
+      operationId: addPantryItem
+      tags: [Pantry]
+      summary: Add or restock a pantry item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PantryItemInput' }
+      responses:
+        '201':
+          description: Pantry item added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PantryItem' }
+  /pantry/{pantryItemId}:
+    parameters:
+      - name: pantryItemId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updatePantryItem
+      tags: [Pantry]
+      summary: Update pantry quantity or expiry
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PantryItemPatch' }
+      responses:
+        '200':
+          description: Updated pantry item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PantryItem' }
+    delete:
+      operationId: removePantryItem
+      tags: [Pantry]
+      summary: Remove a pantry item
+      responses:
+        '204': { description: Pantry item removed }
+  /analytics/eating-frequency:
+    get:
+      operationId: getEatingFrequency
+      tags: [Analytics]
+      summary: Analyse how frequently foods and categories have been eaten
+      description: Calculations use actual, non-voided eating events only.
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: groupBy
+          in: query
+          schema: { type: string, enum: [food, recipe, category], default: category }
+      responses:
+        '200':
+          description: Frequency and recency statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FrequencyStat' }
+  /analytics/underused:
+    get:
+      operationId: getUnderusedFoods
+      tags: [Analytics]
+      summary: Find foods or meal categories not eaten recently
+      description: Results are based on recorded eating history, not planned meals.
+      parameters:
+        - name: minimumDaysSinceLastEaten
+          in: query
+          schema: { type: integer, minimum: 1, default: 14 }
+        - name: groupBy
+          in: query
+          schema: { type: string, enum: [food, recipe, category], default: category }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Underused foods and categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FrequencyStat' }
+  /suggestions/meals:
+    post:
+      operationId: suggestMeals
+      tags: [Suggestions]
+      summary: Suggest meals using preferences, plans, history and pantry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MealSuggestionInput' }
+      responses:
+        '200':
+          description: Ranked meal suggestions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/MealSuggestion' }
+  /renders/recipes/{recipeId}:
+    parameters:
+      - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: renderRecipe
+      tags: [Rendering]
+      summary: Render a recipe in a selected presentation format
+      description: |
+        Produces a conventional recipe or the configurable engineered recipe
+        sheet. SVG is the canonical vector output; PNG is a raster export.
+        Rendering must use structured recipe data and must not invent or alter
+        ingredient quantities or instructions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template, format]
+              properties:
+                template:
+                  type: string
+                  enum: [normal, engineered]
+                format:
+                  type: string
+                  enum: [html, svg, png]
+                servings:
+                  type: number
+                  exclusiveMinimum: 0
+                locale:
+                  type: string
+                  default: fi-FI
+      responses:
+        '200':
+          description: Rendered recipe document
+          content:
+            text/html:
+              schema: { type: string }
+            image/svg+xml:
+              schema: { type: string }
+            image/png:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  parameters:
+    Query:
+      name: q
+      in: query
+      description: Full-text search query.
+      schema: { type: string, minLength: 1, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    FoodId:
+      name: foodId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RecipeId:
+      name: recipeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RotationId:
+      name: rotationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    MealOccurrenceId:
+      name: mealOccurrenceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EatingEventId:
+      name: eatingEventId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    NotFound:
+      description: Requested resource was not found.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BadRequest:
+      description: Request validation failed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+      required: [title, status]
+    PageInfo:
+      type: object
+      required: [limit]
+      properties:
+        limit: { type: integer }
+        nextCursor: { type: [string, 'null'] }
+    Food:
+      type: object
+      required: [id, name, category, baseUnit]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        name: { type: string }
+        names:
+          type: array
+          items:
+            type: object
+            required: [value, language]
+            properties:
+              value: { type: string }
+              language: { type: string, examples: [fi, en] }
+              kind: { type: string, enum: [preferred, synonym, translation] }
+        category: { type: string }
+        baseUnit: { type: string, description: Canonical measurement unit, examples: [g, ml, piece] }
+        conversions:
+          type: array
+          items: { $ref: '#/components/schemas/UnitConversion' }
+        shoppingCategory: { type: string }
+        isPersonal: { type: boolean }
+        preferredBrand: { type: [string, 'null'] }
+        packageSize:
+          oneOf:
+            - $ref: '#/components/schemas/Quantity'
+            - type: 'null'
+        archived: { type: boolean, default: false }
+    FoodInput:
+      type: object
+      required: [name, category, baseUnit]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        names: { type: array, items: { type: object, required: [value, language], properties: { value: { type: string }, language: { type: string }, kind: { type: string, enum: [preferred, synonym, translation] } } } }
+        category: { type: string }
+        baseUnit: { type: string }
+        conversions: { type: array, items: { $ref: '#/components/schemas/UnitConversion' } }
+        shoppingCategory: { type: string }
+        isPersonal: { type: boolean, default: false }
+        preferredBrand: { type: [string, 'null'] }
+        packageSize: { oneOf: [{ $ref: '#/components/schemas/Quantity' }, { type: 'null' }] }
+    FoodPatch:
+      type: object
+      properties:
+        name: { type: string }
+        names: { type: array, items: { type: object } }
+        category: { type: string }
+        baseUnit: { type: string }
+        conversions: { type: array, items: { $ref: '#/components/schemas/UnitConversion' } }
+        shoppingCategory: { type: string }
+        isPersonal: { type: boolean }
+        preferredBrand: { type: [string, 'null'] }
+        packageSize: { oneOf: [{ $ref: '#/components/schemas/Quantity' }, { type: 'null' }] }
+        archived: { type: boolean }
+    UnitConversion:
+      type: object
+      required: [unit, factor]
+      properties:
+        unit: { type: string }
+        factor: { type: number, exclusiveMinimum: 0, description: Number of base units represented by one unit. }
+    Quantity:
+      type: object
+      required: [amount, unit]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0 }
+        unit: { type: string }
+    FoodReference:
+      type: object
+      required: [foodId, quantity]
+      properties:
+        foodId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        preparation: { type: string }
+        optional: { type: boolean, default: false }
+        notes: { type: string }
+    RecipeStep:
+      type: object
+      required: [position, instruction]
+      properties:
+        position: { type: integer, minimum: 1 }
+        instruction: { type: string }
+        durationMinutes: { type: integer, minimum: 0 }
+        temperatureC: { type: number }
+        equipment: { type: array, items: { type: string } }
+    Recipe:
+      type: object
+      required: [id, name, ingredients, steps, defaultServings]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        name: { type: string }
+        description: { type: string }
+        categories: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+        ingredients: { type: array, items: { $ref: '#/components/schemas/FoodReference' } }
+        steps: { type: array, items: { $ref: '#/components/schemas/RecipeStep' } }
+        defaultServings: { type: number, exclusiveMinimum: 0 }
+        preparationMinutes: { type: integer, minimum: 0 }
+        cookingMinutes: { type: integer, minimum: 0 }
+        source: { type: string }
+        notes: { type: string }
+        archived: { type: boolean }
+    RecipeInput:
+      type: object
+      required: [name, ingredients, steps, defaultServings]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string }
+        categories: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+        ingredients: { type: array, items: { $ref: '#/components/schemas/FoodReference' } }
+        steps: { type: array, items: { $ref: '#/components/schemas/RecipeStep' } }
+        defaultServings: { type: number, exclusiveMinimum: 0 }
+        preparationMinutes: { type: integer, minimum: 0 }
+        cookingMinutes: { type: integer, minimum: 0 }
+        source: { type: string }
+        notes: { type: string }
+    RecipePatch:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        categories: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+        ingredients: { type: array, items: { $ref: '#/components/schemas/FoodReference' } }
+        steps: { type: array, items: { $ref: '#/components/schemas/RecipeStep' } }
+        defaultServings: { type: number, exclusiveMinimum: 0 }
+        preparationMinutes: { type: integer, minimum: 0 }
+        cookingMinutes: { type: integer, minimum: 0 }
+        source: { type: string }
+        notes: { type: string }
+    MealType:
+      type: string
+      enum: [breakfast, lunch, dinner, supper, snack, other]
+    FoodSetItem:
+      type: object
+      required: [foodId, quantity]
+      properties:
+        foodId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        optional: { type: boolean, default: false }
+    FoodSet:
+      type: object
+      required: [id, name, mealType, items]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        items: { type: array, items: { $ref: '#/components/schemas/FoodSetItem' } }
+        notes: { type: string }
+    FoodSetInput:
+      type: object
+      required: [name, mealType, items]
+      properties:
+        name: { type: string }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        items: { type: array, items: { $ref: '#/components/schemas/FoodSetItem' } }
+        notes: { type: string }
+    FoodSetPatch:
+      type: object
+      properties:
+        name: { type: string }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        items: { type: array, items: { $ref: '#/components/schemas/FoodSetItem' } }
+        notes: { type: string }
+    PlannedItem:
+      oneOf:
+        - type: object
+          required: [type, recipeId]
+          properties:
+            type: { const: recipe }
+            recipeId: { type: string, format: uuid }
+        - type: object
+          required: [type, foodSetId]
+          properties:
+            type: { const: food_set }
+            foodSetId: { type: string, format: uuid }
+    RotationSlot:
+      type: object
+      required: [week, weekday, mealType, item]
+      properties:
+        week: { type: integer, minimum: 1, maximum: 4 }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: ISO weekday, Monday=1. }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        item: { $ref: '#/components/schemas/PlannedItem' }
+        fixed: { type: boolean, default: false }
+    RotationConstraints:
+      type: object
+      properties:
+        avoidRecentDays: { type: integer, minimum: 0, maximum: 90 }
+        categoryTargets:
+          type: array
+          items:
+            type: object
+            required: [category, targetCount]
+            properties:
+              category: { type: string }
+              targetCount: { type: integer, minimum: 0 }
+        fixedWeekdaySlots: { type: array, items: { $ref: '#/components/schemas/RotationSlot' } }
+    Rotation:
+      type: object
+      required: [id, name, lengthWeeks, slots]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        lengthWeeks: { type: integer, minimum: 1, maximum: 4 }
+        mealTypes: { type: array, items: { $ref: '#/components/schemas/MealType' } }
+        slots: { type: array, items: { $ref: '#/components/schemas/RotationSlot' } }
+        constraints: { $ref: '#/components/schemas/RotationConstraints' }
+        active: { type: boolean }
+    RotationInput:
+      type: object
+      required: [name, lengthWeeks]
+      properties:
+        name: { type: string }
+        lengthWeeks: { type: integer, minimum: 1, maximum: 4 }
+        mealTypes: { type: array, items: { $ref: '#/components/schemas/MealType' } }
+        slots: { type: array, items: { $ref: '#/components/schemas/RotationSlot' } }
+        constraints: { $ref: '#/components/schemas/RotationConstraints' }
+        active: { type: boolean, default: false }
+    RotationPatch:
+      type: object
+      properties:
+        name: { type: string }
+        lengthWeeks: { type: integer, minimum: 1, maximum: 4 }
+        mealTypes: { type: array, items: { $ref: '#/components/schemas/MealType' } }
+        slots: { type: array, items: { $ref: '#/components/schemas/RotationSlot' } }
+        constraints: { $ref: '#/components/schemas/RotationConstraints' }
+        active: { type: boolean }
+    MealOccurrence:
+      type: object
+      required: [id, date, mealType, item, status]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        item: { $ref: '#/components/schemas/PlannedItem' }
+        rotationId: { type: [string, 'null'], format: uuid }
+        servings: { type: number, exclusiveMinimum: 0 }
+        status: { type: string, enum: [planned, skipped] }
+        notes: { type: string }
+        eatingEventId: { type: [string, 'null'], format: uuid, description: Link to an actual event if one was recorded. }
+    MealOccurrenceInput:
+      type: object
+      required: [date, mealType, item]
+      properties:
+        date: { type: string, format: date }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        item: { $ref: '#/components/schemas/PlannedItem' }
+        rotationId: { type: [string, 'null'], format: uuid }
+        servings: { type: number, exclusiveMinimum: 0 }
+        notes: { type: string }
+    MealOccurrencePatch:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        item: { $ref: '#/components/schemas/PlannedItem' }
+        servings: { type: number, exclusiveMinimum: 0 }
+        notes: { type: string }
+    ConsumedItem:
+      oneOf:
+        - type: object
+          required: [type, recipeId]
+          properties:
+            type: { const: recipe }
+            recipeId: { type: string, format: uuid }
+            servings: { type: number, exclusiveMinimum: 0 }
+        - type: object
+          required: [type, foodSetId]
+          properties:
+            type: { const: food_set }
+            foodSetId: { type: string, format: uuid }
+            servings: { type: number, exclusiveMinimum: 0 }
+        - type: object
+          required: [type, foodId, quantity]
+          properties:
+            type: { const: food }
+            foodId: { type: string, format: uuid }
+            quantity: { $ref: '#/components/schemas/Quantity' }
+        - type: object
+          required: [type, description]
+          properties:
+            type: { const: free_text }
+            description: { type: string, maxLength: 300 }
+    EatingEvent:
+      type: object
+      required: [id, occurredAt, items, source]
+      properties:
+        id: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ConsumedItem' } }
+        source: { type: string, enum: [planned, unplanned, partially_planned] }
+        mealOccurrenceId: { type: [string, 'null'], format: uuid }
+        notes: { type: string }
+        voidedAt: { type: [string, 'null'], format: date-time }
+    EatingEventInput:
+      type: object
+      required: [occurredAt, items]
+      properties:
+        occurredAt: { type: string, format: date-time }
+        items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ConsumedItem' } }
+        mealOccurrenceId: { type: [string, 'null'], format: uuid, description: Optional link to the planned meal. }
+        notes: { type: string }
+    EatingEventPatch:
+      type: object
+      properties:
+        occurredAt: { type: string, format: date-time }
+        items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ConsumedItem' } }
+        notes: { type: string }
+    ShoppingListGenerationInput:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        include:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [meal_plan, breakfast, lunch, dinner, supper, snacks, recurring, manual] }
+        subtractPantry: { type: boolean, default: true }
+        mergeEquivalentFoods: { type: boolean, default: true }
+    ShoppingList:
+      type: object
+      required: [id, name, from, to, status, items]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        status: { type: string, enum: [open, completed, archived] }
+        items: { type: array, items: { $ref: '#/components/schemas/ShoppingItem' } }
+    ShoppingItem:
+      type: object
+      required: [id, name, requiredQuantity, purchased]
+      properties:
+        id: { type: string, format: uuid }
+        foodId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        requiredQuantity: { $ref: '#/components/schemas/Quantity' }
+        purchasedQuantity: { $ref: '#/components/schemas/Quantity' }
+        purchased: { type: boolean }
+        shoppingCategory: { type: string }
+        sources: { type: array, items: { type: string, description: Human-readable source such as recipe or recurring household need. } }
+        manual: { type: boolean }
+    ShoppingItemInput:
+      type: object
+      required: [name, requiredQuantity]
+      properties:
+        foodId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        requiredQuantity: { $ref: '#/components/schemas/Quantity' }
+        shoppingCategory: { type: string }
+    ShoppingItemPatch:
+      type: object
+      properties:
+        requiredQuantity: { $ref: '#/components/schemas/Quantity' }
+        purchasedQuantity: { $ref: '#/components/schemas/Quantity' }
+        purchased: { type: boolean }
+        shoppingCategory: { type: string }
+    PantryItem:
+      type: object
+      required: [id, foodId, quantity]
+      properties:
+        id: { type: string, format: uuid }
+        foodId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        expiresOn: { type: [string, 'null'], format: date }
+        location: { type: string }
+        notes: { type: string }
+    PantryItemInput:
+      type: object
+      required: [foodId, quantity]
+      properties:
+        foodId: { type: string, format: uuid }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        expiresOn: { type: [string, 'null'], format: date }
+        location: { type: string }
+        notes: { type: string }
+    PantryItemPatch:
+      type: object
+      properties:
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        expiresOn: { type: [string, 'null'], format: date }
+        location: { type: string }
+        notes: { type: string }
+    FrequencyStat:
+      type: object
+      required: [subjectId, subjectType, name, occurrenceCount]
+      properties:
+        subjectId: { type: [string, 'null'] }
+        subjectType: { type: string, enum: [food, recipe, category] }
+        name: { type: string }
+        occurrenceCount: { type: integer, minimum: 0 }
+        lastEatenAt: { type: [string, 'null'], format: date-time }
+        daysSinceLastEaten: { type: [integer, 'null'], minimum: 0 }
+        targetIntervalDays: { type: [integer, 'null'], minimum: 1 }
+    MealSuggestionInput:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        mealType: { $ref: '#/components/schemas/MealType' }
+        servings: { type: number, exclusiveMinimum: 0 }
+        considerEatingHistory: { type: boolean, default: true }
+        considerPantry: { type: boolean, default: true }
+        avoidRecentRepetition: { type: boolean, default: true }
+        maxDaysSinceLastEaten: { type: integer, minimum: 0 }
+        excludeRecipeIds: { type: array, items: { type: string, format: uuid } }
+        limit: { type: integer, minimum: 1, maximum: 20, default: 5 }
+    MealSuggestion:
+      type: object
+      required: [item, reasons]
+      properties:
+        item: { $ref: '#/components/schemas/PlannedItem' }
+        score: { type: number }
+        reasons: { type: array, items: { type: string } }
+        missingIngredients: { type: array, items: { $ref: '#/components/schemas/FoodReference' } }
+    FoodPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Food' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+    RecipePage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Recipe' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+    FoodSetPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FoodSet' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
+    EatingEventPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/EatingEvent' } }
+        page: { $ref: '#/components/schemas/PageInfo' }
