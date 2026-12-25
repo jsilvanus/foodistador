@@ -1,0 +1,19 @@
+{
+  "name": "@foodistador/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@foodistador/api-types": "0.1.0",
+    "openapi-typescript-fetch": "2.2.1"
+  }
+}
