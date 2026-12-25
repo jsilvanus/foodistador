@@ -3,6 +3,9 @@ info:
   title: Foodistador API
   version: 0.1.0
   summary: Household food catalogue, recipes, meal rotations, eating history and shopping.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
   description: |
     Canonical HTTP contract for Foodistador. The REST API is the source of truth
     for the web application and generated integrations, including the curated MCP
@@ -10,6 +13,15 @@ info:
 
     Planned meals and actual eating events are deliberately separate. A meal
     appearing in a plan never implies that it was eaten.
+
+    Initial deployment is single-user and one shared household. The API runs
+    behind a trusted local/network boundary and does not expose an authentication
+    scheme. Add authentication before exposing the service publicly.
+
+    Default locale is fi-FI, default timezone is Europe/Helsinki, and quantities
+    use metric units. Dates are calendar dates without timezone; timestamps use
+    timezone-aware ISO 8601 date-times.
+security: []
 servers:
   - url: /api/v1
     description: Relative API base path
@@ -870,6 +882,26 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    Validation:
+      description: The request payload or its domain constraints are invalid.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: The operation conflicts with current resource state or a uniqueness constraint.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Authentication is required.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: The caller is not allowed to perform this operation.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
     Problem:
       type: object
@@ -889,8 +921,14 @@ components:
       type: object
       required: [limit]
       properties:
-        limit: { type: integer }
-        nextCursor: { type: [string, 'null'] }
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Maximum requested number of items.
+        nextCursor:
+          type: [string, 'null']
+          description: Opaque cursor to pass as cursor in the next request. Null means no further items.
     Food:
       type: object
       required: [id, name, category, baseUnit]
@@ -1072,7 +1110,7 @@ components:
       required: [week, weekday, mealType, item]
       properties:
         week: { type: integer, minimum: 1, maximum: 4 }
-        weekday: { type: integer, minimum: 1, maximum: 7, description: ISO weekday, Monday=1. }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: "ISO weekday: Monday=1 through Sunday=7." }
         mealType: { $ref: '#/components/schemas/MealType' }
         item: { $ref: '#/components/schemas/PlannedItem' }
         fixed: { type: boolean, default: false }

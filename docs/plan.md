@@ -44,6 +44,7 @@ The dated meal plan is the calendar application of a rotation. It can be changed
 ### Eating history
 
 Eating events record what actually happened:
+
 - Mark a planned meal as eaten.
 - Record an unplanned meal or individual food.
 - Record a replacement/deviation.
@@ -56,6 +57,7 @@ Analytics such as last eaten, days since last eaten, frequency and underused cat
 ### Shopping and pantry
 
 Generate a consolidated shopping list from:
+
 1. Planned recipes for a selected date range.
 2. Planned food sets, including breakfast, supper and snacks.
 3. Recurring household staples and general everyday needs.
@@ -66,6 +68,7 @@ Merge equivalent ingredients only when units can be converted safely. Optionally
 ### Recipe presentation and export
 
 Support two presentations:
+
 - Normal recipe: readable ingredients and numbered instructions.
 - Engineered recipe sheet: a distinct structured visual format requested by the product owner.
 
@@ -83,6 +86,7 @@ The exact existing engineered-recipe reference/specification must be identified 
 ## UI outline
 
 Keep navigation small:
+
 - **Today / Plan:** current day and week, quick "We ate this" action, deviations and upcoming meals.
 - **Shopping:** active list with purchase check-off.
 - **Foods & recipes:** searchable catalogue, favourites and recipe details.
@@ -159,6 +163,7 @@ Use npm workspaces initially; avoid a complex build orchestrator until it is jus
 ## First release scope
 
 Include:
+
 - Household food and recipe CRUD/search.
 - Food sets for breakfast, supper and other simple meals.
 - One-to-four-week rotations and a dated plan.
@@ -168,6 +173,7 @@ Include:
 - Normal recipe view and initial engineered SVG/PNG renderer.
 
 Defer:
+
 - Nutrition/calorie tracking and medical/dietary advice.
 - Barcode scanning and grocery price comparison.
 - Multi-household sharing and complex roles until tenancy is decided.
@@ -184,6 +190,17 @@ Defer:
 - Decide default meal slots and how household members/servings affect quantities.
 - Confirm locale and measurement defaults. Finnish locale and metric units are sensible defaults but should be configurable.
 - Decide whether recurring staples have quantities/frequencies or are simply manually included in each shopping list.
+
+## Resolved initial decisions
+
+- **Tenancy:** one shared household for the initial deployment. There is no multi-household or role model in the first release.
+- **Authentication:** the API is initially for a trusted local/network boundary and has no public authentication scheme. Authentication must be added before public exposure.
+- **Locale and units:** default locale is `fi-FI`, default timezone is `Europe/Helsinki`, and quantities use metric units. Locale, timezone and display units may be configurable.
+- **Meal slots:** default slots are breakfast, lunch, dinner, supper and snack. Other remains available and slot configuration is a later household setting.
+- **Paging:** collection endpoints use opaque `cursor` and `limit` parameters, with `limit` defaulting to 25 and capped at 100. `PageInfo.nextCursor` is null when complete.
+- **Dates and timestamps:** `date` values are unqualified calendar dates. Eating-event `date-time` values must include a timezone offset or `Z`.
+- **Recurring staples:** the initial model includes recurring household needs but quantities and frequencies remain a product follow-up. Shopping generation includes configurable manual/recurring inclusion, while exact recurrence rules are deferred.
+- **Engineered recipe format:** compatibility cannot be claimed until the owner supplies a reference example/specification. The contract names only the presentation template `engineered`; implementation must preserve all structured data and must not invent missing details.
 
 ## Delivery approach
 

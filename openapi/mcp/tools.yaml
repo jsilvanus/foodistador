@@ -1,0 +1,431 @@
+version: 1
+
+defaults:
+  locale: fi-FI
+  timezone: Europe/Helsinki
+  pagingLimit: 25
+  pagingLimitMax: 100
+
+readWriteSeparation:
+  read:
+    - search
+    - get
+  write:
+    - manage
+    - plan
+    - record
+    - shopping
+    - suggestions
+  destructiveConfirmationRequired:
+    - remove_planned_meal
+    - remove_shopping_item
+    - remove_pantry_item
+    - void_eating_event
+    - archive_recipe
+  policy: |
+    Read operations are resources or tools and require no confirmation.
+    Mutating tools are writes. Destructive tools require explicit caller
+    confirmation in the MCP client and must not run solely from a best-effort
+    suggestion. Planned meals and eating history are separate; an MCP call
+    never infers that a planned meal was eaten.
+
+# Resource-first read choices. Resources expose stable get/list operations;
+# search tools remain tools because their result sets require arguments.
+resources:
+  - name: food
+    uriTemplate: "foodistador://foods/{foodId}"
+    operationId: getFood
+    description: Read one food catalogue entry.
+  - name: recipe
+    uriTemplate: "foodistador://recipes/{recipeId}"
+    operationId: getRecipe
+    description: Read one complete recipe.
+  - name: food_set
+    uriTemplate: "foodistador://food-sets/{foodSetId}"
+    operationId: getFoodSet
+    description: Read one reusable food set.
+  - name: rotation
+    uriTemplate: "foodistador://rotations/{rotationId}"
+    operationId: getRotation
+    description: Read one recurring rotation and its slots.
+  - name: meal_plan
+    uriTemplate: "foodistador://meal-plan/{from}/{to}"
+    operationId: getMealPlan
+    description: Read planned meal occurrences for a date range.
+  - name: eating_event
+    uriTemplate: "foodistador://eating-events/{eatingEventId}"
+    operationId: getEatingEvent
+    description: Read one actual eating event.
+  - name: shopping_list
+    uriTemplate: "foodistador://shopping-lists/{shoppingListId}"
+    operationId: getShoppingList
+    description: Read one shopping list.
+  - name: pantry
+    uriTemplate: "foodistador://pantry"
+    operationId: getPantry
+    description: Read current pantry inventory.
+
+groups:
+  search:
+    description: Search and list catalogue, recipes, plans and recorded history.
+    readOnly: true
+    tools:
+      - name: search_foods
+        operationId: searchFoods
+        description: Search shared and household foods with safe paging defaults.
+        parameters:
+          - name: q
+            operationParameter: q
+            location: query
+            description: Full-text food search.
+          - name: category
+            operationParameter: category
+            location: query
+          - name: personalOnly
+            operationParameter: personalOnly
+            location: query
+            default: false
+          - name: limit
+            operationParameter: limit
+            location: query
+            default: 25
+            maximum: 100
+          - name: cursor
+            operationParameter: cursor
+            location: query
+      - name: search_recipes
+        operationId: searchRecipes
+        description: Search reusable recipes.
+        parameters:
+          - { name: q, operationParameter: q, location: query }
+          - { name: category, operationParameter: category, location: query }
+          - { name: ingredientFoodId, operationParameter: ingredientFoodId, location: query }
+          - {
+              name: includeArchived,
+              operationParameter: includeArchived,
+              location: query,
+              default: false,
+            }
+          - { name: limit, operationParameter: limit, location: query, default: 25, maximum: 100 }
+          - { name: cursor, operationParameter: cursor, location: query }
+      - name: search_food_sets
+        operationId: searchFoodSets
+        description: Search reusable simple-meal combinations.
+        parameters:
+          - { name: q, operationParameter: q, location: query }
+          - { name: mealType, operationParameter: mealType, location: query }
+          - { name: limit, operationParameter: limit, location: query, default: 25, maximum: 100 }
+      - name: list_rotations
+        operationId: listRotations
+        description: List household rotation templates.
+        parameters: []
+      - name: get_meal_plan
+        operationId: getMealPlan
+        description: Read planned meals for a date range.
+        parameters:
+          - { name: from, operationParameter: from, location: query, required: true }
+          - { name: to, operationParameter: to, location: query, required: true }
+          - { name: mealType, operationParameter: mealType, location: query }
+      - name: search_eating_events
+        operationId: searchEatingEvents
+        description: Search actual recorded consumption, not inferred plan status.
+        parameters:
+          - { name: from, operationParameter: from, location: query }
+          - { name: to, operationParameter: to, location: query }
+          - { name: foodId, operationParameter: foodId, location: query }
+          - { name: recipeId, operationParameter: recipeId, location: query }
+          - { name: category, operationParameter: category, location: query }
+          - { name: limit, operationParameter: limit, location: query, default: 25, maximum: 100 }
+          - { name: cursor, operationParameter: cursor, location: query }
+      - name: list_shopping_lists
+        operationId: listShoppingLists
+        description: List household shopping lists.
+        parameters:
+          - { name: status, operationParameter: status, location: query }
+
+  get:
+    description: Resource-oriented reads for individual records.
+    readOnly: true
+    tools:
+      - name: get_food
+        operationId: getFood
+        description: Get one food by stable ID.
+        parameters:
+          - { name: foodId, operationParameter: foodId, location: path, required: true }
+      - name: get_recipe
+        operationId: getRecipe
+        description: Get one complete recipe.
+        parameters:
+          - { name: recipeId, operationParameter: recipeId, location: path, required: true }
+      - name: get_food_set
+        operationId: getFoodSet
+        description: Get one reusable food set.
+        parameters:
+          - { name: foodSetId, operationParameter: foodSetId, location: path, required: true }
+      - name: get_rotation
+        operationId: getRotation
+        description: Get one rotation and its slots.
+        parameters:
+          - { name: rotationId, operationParameter: rotationId, location: path, required: true }
+      - name: get_eating_event
+        operationId: getEatingEvent
+        description: Get one actual eating event.
+        parameters:
+          - {
+              name: eatingEventId,
+              operationParameter: eatingEventId,
+              location: path,
+              required: true,
+            }
+      - name: get_shopping_list
+        operationId: getShoppingList
+        description: Get one shopping list.
+        parameters:
+          - {
+              name: shoppingListId,
+              operationParameter: shoppingListId,
+              location: path,
+              required: true,
+            }
+      - name: get_pantry
+        operationId: getPantry
+        description: Get the current pantry inventory.
+        parameters:
+          - { name: foodId, operationParameter: foodId, location: query }
+
+  manage:
+    description: Create or update catalogue and reusable structures.
+    readOnly: false
+    tools:
+      - name: create_food
+        operationId: createFood
+        description: Create a shared or household-specific food.
+        confirmation: none
+        parameters:
+          - { name: name, operationParameter: name, location: body, required: true }
+          - { name: names, operationParameter: names, location: body }
+          - { name: category, operationParameter: category, location: body, required: true }
+          - { name: baseUnit, operationParameter: baseUnit, location: body, required: true }
+          - { name: conversions, operationParameter: conversions, location: body }
+          - { name: shoppingCategory, operationParameter: shoppingCategory, location: body }
+          - { name: isPersonal, operationParameter: isPersonal, location: body, default: false }
+          - { name: preferredBrand, operationParameter: preferredBrand, location: body }
+          - { name: packageSize, operationParameter: packageSize, location: body }
+      - name: update_food
+        operationId: updateFood
+        description: Update a food or household-specific settings.
+        confirmation: none
+        parameters:
+          - { name: foodId, operationParameter: foodId, location: path, required: true }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: create_recipe
+        operationId: createRecipe
+        description: Create a structured recipe; it does not render or alter data.
+        confirmation: none
+        parameters:
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: update_recipe
+        operationId: updateRecipe
+        description: Update an existing structured recipe.
+        confirmation: none
+        parameters:
+          - { name: recipeId, operationParameter: recipeId, location: path, required: true }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: archive_recipe
+        operationId: archiveRecipe
+        description: Archive a recipe without deleting its history.
+        confirmation: required
+        parameters:
+          - { name: recipeId, operationParameter: recipeId, location: path, required: true }
+      - name: create_food_set
+        operationId: createFoodSet
+        description: Create a reusable combination of foods.
+        confirmation: none
+        parameters:
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: update_food_set
+        operationId: updateFoodSet
+        description: Update a reusable food set.
+        confirmation: none
+        parameters:
+          - { name: foodSetId, operationParameter: foodSetId, location: path, required: true }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: create_rotation
+        operationId: createRotation
+        description: Create a reusable meal rotation template.
+        confirmation: none
+        parameters:
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: update_rotation
+        operationId: updateRotation
+        description: Update a reusable meal rotation template.
+        confirmation: none
+        parameters:
+          - { name: rotationId, operationParameter: rotationId, location: path, required: true }
+          - { name: body, operationParameter: body, location: body, required: true }
+
+  plan:
+    description: Generate and manage dated meal-plan occurrences.
+    readOnly: false
+    tools:
+      - name: generate_rotation
+        operationId: generateRotation
+        description: Generate an editable proposed rotation; never create eating history.
+        confirmation: none
+        parameters:
+          - { name: rotationId, operationParameter: rotationId, location: path, required: true }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: assign_meal
+        operationId: assignMeal
+        description: Assign a recipe or food set to a planned date and meal slot.
+        confirmation: none
+        parameters:
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: update_planned_meal
+        operationId: updatePlannedMeal
+        description: Move or edit a planned meal without changing history.
+        confirmation: none
+        parameters:
+          - {
+              name: mealOccurrenceId,
+              operationParameter: mealOccurrenceId,
+              location: path,
+              required: true,
+            }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: remove_planned_meal
+        operationId: removePlannedMeal
+        description: Remove a planned meal without changing eating history.
+        confirmation: required
+        parameters:
+          - {
+              name: mealOccurrenceId,
+              operationParameter: mealOccurrenceId,
+              location: path,
+              required: true,
+            }
+      - name: skip_planned_meal
+        operationId: skipPlannedMeal
+        description: Mark a plan skipped; this does not create an eating event.
+        confirmation: none
+        parameters:
+          - {
+              name: mealOccurrenceId,
+              operationParameter: mealOccurrenceId,
+              location: path,
+              required: true,
+            }
+          - { name: reason, operationParameter: reason, location: body }
+
+  record:
+    description: Record and correct actual consumption separately from plans.
+    readOnly: false
+    tools:
+      - name: record_eating_event
+        operationId: recordEatingEvent
+        description: Record what was actually eaten; may link to a plan but does not infer it.
+        confirmation: none
+        parameters:
+          - { name: Idempotency-Key, operationParameter: Idempotency-Key, location: header }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: correct_eating_event
+        operationId: correctEatingEvent
+        description: Correct a historical eating event without modifying the meal plan.
+        confirmation: none
+        parameters:
+          - {
+              name: eatingEventId,
+              operationParameter: eatingEventId,
+              location: path,
+              required: true,
+            }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: void_eating_event
+        operationId: voidEatingEvent
+        description: Preserve an audit trail by voiding an incorrect eating event.
+        confirmation: required
+        parameters:
+          - {
+              name: eatingEventId,
+              operationParameter: eatingEventId,
+              location: path,
+              required: true,
+            }
+
+  shopping:
+    description: Generate and maintain shopping lists and pantry inventory.
+    readOnly: false
+    tools:
+      - name: generate_shopping_list
+        operationId: generateShoppingList
+        description: Consolidate planned recipes, food sets and recurring needs.
+        confirmation: none
+        parameters:
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: add_shopping_item
+        operationId: addShoppingItem
+        description: Add a manual item to a shopping list.
+        confirmation: none
+        parameters:
+          - {
+              name: shoppingListId,
+              operationParameter: shoppingListId,
+              location: path,
+              required: true,
+            }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: update_shopping_item
+        operationId: updateShoppingItem
+        description: Update a shopping item quantity or purchase status.
+        confirmation: none
+        parameters:
+          - {
+              name: shoppingListId,
+              operationParameter: shoppingListId,
+              location: path,
+              required: true,
+            }
+          - { name: itemId, operationParameter: itemId, location: path, required: true }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: remove_shopping_item
+        operationId: removeShoppingItem
+        description: Remove an item from a shopping list.
+        confirmation: required
+        parameters:
+          - {
+              name: shoppingListId,
+              operationParameter: shoppingListId,
+              location: path,
+              required: true,
+            }
+          - { name: itemId, operationParameter: itemId, location: path, required: true }
+      - name: add_pantry_item
+        operationId: addPantryItem
+        description: Add or restock a pantry item.
+        confirmation: none
+        parameters:
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: update_pantry_item
+        operationId: updatePantryItem
+        description: Update pantry quantity or expiry.
+        confirmation: none
+        parameters:
+          - { name: pantryItemId, operationParameter: pantryItemId, location: path, required: true }
+          - { name: body, operationParameter: body, location: body, required: true }
+      - name: remove_pantry_item
+        operationId: removePantryItem
+        description: Remove a pantry item.
+        confirmation: required
+        parameters:
+          - { name: pantryItemId, operationParameter: pantryItemId, location: path, required: true }
+
+  suggestions:
+    description: Ranked meal suggestions based on supplied application data.
+    readOnly: false
+    tools:
+      - name: suggest_meals
+        operationId: suggestMeals
+        description: Request ranked meal suggestions from the application.
+        confirmation: none
+        parameters:
+          - { name: body, operationParameter: body, location: body, required: false }
